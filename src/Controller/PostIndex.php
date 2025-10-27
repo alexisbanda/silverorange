@@ -17,18 +17,45 @@ class PostIndex extends Controller
     {
         $context = new Context();
         $context->title = 'Posts';
-        $context->content = strval(count($this->posts));
+        $context->posts = $this->posts;
         return $context;
     }
 
     public function getTemplate(): Template\Template
     {
-        return new Template\PostIndex();
+        $template = new Template\PostIndex();
+        $template->posts = $this->posts;
+        return $template;
     }
 
     protected function loadData(): void
     {
-        // TODO: Load posts from database here.
-        $this->posts = [];
+        $stmt = $this->db->query(
+            'SELECT Posts.*, Authors.full_name FROM Posts
+            LEFT JOIN Authors ON Posts.author = Authors.id
+            WHERE Posts.published_at IS NOT NULL
+            ORDER BY Posts.created_at DESC'
+        );
+        $posts_data = $stmt->fetchAll();
+
+        foreach ($posts_data as $post_data) {
+            $post = new Post();
+            $post->id = $post_data['id'];
+            $post->title = $post_data['title'];
+            $post->body = $post_data['body'];
+            $post->created_at = new \DateTime($post_data['created_at']);
+            $post->modified_at = new \DateTime($post_data['modified_at']);
+            if ($post_data['published_at'] !== null) {
+                $post->published_at = new \DateTime($post_data['published_at']);
+            }
+
+            $author = new \silverorange\DevTest\Model\Author();
+            $author->id = $post_data['author'];
+            $author->full_name = $post_data['full_name'];
+
+            $post->author = $author;
+
+            $this->posts[] = $post;
+        }
     }
 }

@@ -7,6 +7,7 @@ create table Posts (
   body text not null,
   created_at timestamp not null,
   modified_at timestamp not null,
+  published_at timestamp null,
 
   author uuid not null references authors(id) on delete cascade,
 

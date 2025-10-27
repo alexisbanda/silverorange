@@ -8,13 +8,8 @@ use silverorange\DevTest\Model;
 
 class PostDetails extends Controller
 {
-    /**
-     * TODO: When this property is assigned in loadData this PHPStan override
-     * can be removed.
-     *
-     * @phpstan-ignore property.unusedType
-     */
     private ?Model\Post $post = null;
+    private ?Model\Author $author = null;
 
     public function getContext(): Context
     {
@@ -25,7 +20,9 @@ class PostDetails extends Controller
             $context->content = "A post with id {$this->params[0]} was not found.";
         } else {
             $context->title = $this->post->title;
-            $context->content = $this->params[0];
+            $parsedown = new \Parsedown();
+            $context->content = $parsedown->text($this->post->body);
+            $context->author = $this->author;
         }
 
         return $context;
@@ -37,7 +34,10 @@ class PostDetails extends Controller
             return new Template\NotFound();
         }
 
-        return new Template\PostDetails();
+        $template = new Template\PostDetails();
+        $template->post = $this->post;
+        $template->author = $this->author;
+        return $template;
     }
 
     public function getStatus(): string
@@ -51,7 +51,28 @@ class PostDetails extends Controller
 
     protected function loadData(): void
     {
-        // TODO: Load post from database here. $this->params[0] is the post id.
-        $this->post = null;
+        $stmt = $this->db->prepare(
+            'SELECT Posts.*, Authors.full_name FROM Posts
+            LEFT JOIN Authors ON Posts.author = Authors.id
+            WHERE Posts.id = :id AND Posts.published_at IS NOT NULL'
+        );
+        $stmt->execute(['id' => $this->params[0]]);
+        $data = $stmt->fetch();
+
+        if ($data) {
+            $this->post = new Model\Post();
+            $this->post->id = $data['id'];
+            $this->post->title = $data['title'];
+            $this->post->body = $data['body'];
+            $this->post->created_at = new \DateTime($data['created_at']);
+            $this->post->modified_at = new \DateTime($data['modified_at']);
+            if ($data['published_at'] !== null) {
+                $this->post->published_at = new \DateTime($data['published_at']);
+            }
+
+            $this->author = new Model\Author();
+            $this->author->id = $data['author'];
+            $this->author->full_name = $data['full_name'];
+        }
     }
 }

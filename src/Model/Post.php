@@ -7,7 +7,8 @@ class Post
     public string $id;
     public string $title;
     public string $body;
-    public string $created_at;
-    public string $modified_at;
-    public string $author;
+    public \DateTime $created_at;
+    public \DateTime $modified_at;
+    public ?\DateTime $published_at = null;
+    public Author $author;
 }
